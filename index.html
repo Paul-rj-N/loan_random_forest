@@ -1,0 +1,359 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loan Approval using Random Forest</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* one column of presentation "screens": controls left, picture right */
+:root{--bg:#f2f5f8;--panel:#fff;--ink:#14233b;--muted:#53627a;--line:#d5dde8;--accent:#3b3fb6;--on-accent:#fff;
+--good:#08776b;--good-soft:#bfe3dc;--bad:#b85008;--bad-soft:#f6d3b5;--extra:#a3216f;
+--head:"Avenir Next","Segoe UI",system-ui,sans-serif;--body:system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1726;--panel:#172238;--ink:#e8eef8;--muted:#a3b1c8;--line:#2d3b57;--accent:#9ea2ff;--on-accent:#10142e;--good:#4fcfbd;--good-soft:#154c47;--bad:#ffa45c;--bad-soft:#5a3317;--extra:#ff8fd0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1726;--panel:#172238;--ink:#e8eef8;--muted:#a3b1c8;--line:#2d3b57;--accent:#9ea2ff;--on-accent:#10142e;--good:#4fcfbd;--good-soft:#154c47;--bad:#ffa45c;--bad-soft:#5a3317;--extra:#ff8fd0;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:18px/1.5 var(--body);margin:0}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px;justify-content:center;padding:8px 16px}
+nav a{color:var(--muted);text-decoration:none;padding:4px 12px;border-radius:4px;font-size:15px}
+nav a.on{background:var(--accent);color:var(--on-accent)}
+main{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+section{min-height:88vh;padding-block:40px;border-bottom:1px solid var(--line);scroll-margin-top:48px}
+h1,h2,h3{font-family:var(--head);line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,56px)}h2{font-size:clamp(28px,3.4vw,40px)}h3{font-size:20px;margin-bottom:8px}
+.lead{color:var(--muted);max-width:70ch;margin:8px 0 22px}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+.cols.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:900px){.cols,.cols.even{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
+label{display:block;margin-bottom:10px;font-size:16px}label b{float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:30px;accent-color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+button{font:600 16px var(--body);padding:9px 16px;border-radius:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer}
+button.main,button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+button:focus-visible,a:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.stats{display:flex;flex-wrap:wrap;gap:28px;margin:8px 0}
+.stat span{display:block;font:700 34px var(--head);font-variant-numeric:tabular-nums}
+.stat small{color:var(--muted);font-size:14px}
+canvas,svg{display:block;width:100%;height:auto;max-width:100%}
+.note{font-size:15px;color:var(--muted);margin:8px 0 0}
+.math{overflow-x:auto;padding:6px 0;font-size:20px}
+math{font-size:1.05em}
+.key{display:flex;flex-wrap:wrap;gap:18px;font-size:15px;margin-top:8px}
+.g{color:var(--good);font-weight:700}.b{color:var(--bad);font-weight:700}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.thumbs figure{margin:0;font-size:13px;color:var(--muted)}
+.bar{display:flex;height:34px;border-radius:5px;overflow:hidden;background:var(--line);margin:4px 0 10px}
+.bar i{display:block;font:600 14px/34px var(--body);font-style:normal;text-align:center;white-space:nowrap;overflow:hidden}
+.bar .r{background:var(--good-soft)}.bar .d{background:var(--bad-soft)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:16px}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right}td:first-child,th:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.votes{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;margin:10px 0}
+.votes i{aspect-ratio:1;border-radius:2px;background:var(--line)}.votes i.r{background:var(--good)}.votes i.d{background:var(--bad);border-radius:50%}
+.verdict{font:700 28px var(--head);margin:6px 0}
+footer{padding:24px 0 48px;font-size:14px;color:var(--muted)}
+.text{max-width:75ch;margin:12px 0 18px}.sub{font-size:24px;margin:30px 0 12px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}@media (max-width:900px){.three{grid-template-columns:minmax(0,1fr)}}
+.controls{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.thumbs{grid-template-columns:repeat(6,minmax(0,1fr))}@media (max-width:900px){.thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.three .math{font-size:15px}
+.votes.ten{grid-template-columns:repeat(10,minmax(0,1fr));max-width:420px}table .g,table .b{font-weight:700}
+.votes.many{grid-template-columns:repeat(40,minmax(0,1fr));gap:2px}
+[data-stop]{scroll-margin-top:64px}
+.defs{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 16px;margin:0;font-size:16px;align-items:baseline}.defs dt{white-space:nowrap}.defs dd{margin:0}
+.author{margin:14px 0 0;font-weight:600;color:var(--ink)}
+.part{font-size:28px;margin:34px 0 6px;padding-top:22px;border-top:2px solid var(--line)}h2+.part{margin-top:16px;padding-top:0;border-top:0}
+h4{font-family:var(--head);line-height:1.15;text-wrap:balance;font-size:20px;margin:0 0 8px}h4.sub{font-size:23px;margin:28px 0 12px}
+.treebox{overflow:auto;margin-top:8px}.treebox.zoom{max-height:75vh;cursor:grab;border:1px solid var(--line);border-radius:6px}.treebox.zoom:active{cursor:grabbing}.treebox.zoom svg{max-width:none}
+.treebox:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.compare{margin:6px 0 10px}.compare>div{border:1px solid var(--line);border-radius:6px;padding:12px;min-width:0}.compare h5{font:700 17px var(--head);margin:0 0 6px}.blab{font-size:15px}
+math .ub{border-bottom:2px solid var(--accent);padding-bottom:6px;margin-bottom:6px}
+</style>
+</head><body>
+<nav id="nav" aria-label="Sections">
+<a href="#apply">1 The application</a><a href="#greedy">2 Building a tree</a><a href="#forest">3 Random forest</a><a href="#finale">4 Ask the forest</a>
+</nav>
+<main>
+<section id="apply">
+<h1>Loan Approval using Random Forest</h1>
+<p class="text">To decide whether a loan is granted, the bank asks each applicant a few questions: age, annual salary, years of work experience, how many other loans they already have and how much they want to borrow. The answers lead to one decision: <b class="g">approve</b> or <b class="b">refuse</b>.</p>
+<div class="cols"><div class="panel"><h3>The applicant</h3><div id="a1"></div>
+<div class="row"><button data-p="17,30,0,0,10">Minor</button><button data-p="24,32,2,0,20">Junior</button><button data-p="41,38,15,1,80">Experienced</button><button data-p="45,40,20,0,220">Large loan</button><button data-p="35,72,8,4,50">Many loans</button></div>
+<p class="verdict" id="v1" aria-live="polite"></p></div>
+<div class="panel"><svg id="handTree" viewBox="0 0 740 482" role="img" aria-label="Loan approval decision tree"></svg></div></div>
+</section>
+
+<section id="greedy">
+<h2>Building a tree</h2>
+<p class="text">In the tree of the previous section we know the rules: which variables are decisive, and at which thresholds. In machine learning we generally do not know them. We only have the data, here <b>300 past applications</b> and their decisions. Building the tree from this data is called <b>training</b>.</p>
+<div class="panel" style="margin-bottom:18px"><h4>The data: past applications</h4><div class="scroll" id="data"></div><div class="row" style="align-items:center"><button id="moreData">Show 8 other applications</button><span class="note" id="dataSum" style="margin:0"></span></div><p class="note">Synthetic data: decisions follow the tree of section 1, except about 8% that are random exceptions.</p></div>
+<p class="text">We could grow a tree that makes <b>no error</b> on this data. It has to be deep, down to leaves that may hold a single applicant. Such a tree memorises the data, including its exceptions. It is <b>overfitted</b> and performs worse on new applicants. Try it:</p>
+<div class="cols"><div class="panel"><label for="depth">Maximum depth <b id="depthv"></b></label><input type="range" id="depth" min="1" max="16" value="3">
+<div class="row"><button data-d="1">Too simple</button><button data-d="3">Moderate</button><button data-d="16">No training error</button></div>
+<div class="stats"><div class="stat"><span id="trAcc"></span><small>correct on training data</small></div><div class="stat"><span id="teAcc"></span><small>correct on test data (1,500 new)</small></div><div class="stat"><span id="leaves"></span><small>leaves</small></div></div></div>
+<div class="panel"><canvas id="depthChart" width="900" height="360"></canvas></div></div>
+<div class="panel" style="margin-top:18px"><h4>The trained tree</h4>
+<div class="row" style="align-items:center"><button id="fitTree" aria-pressed="true">Whole tree</button><button id="zoomTree" aria-pressed="false">Readable size</button><span class="note" id="treeInfo" style="margin:0" aria-live="polite"></span></div>
+<div class="treebox" id="treeBox" tabindex="0" role="region" aria-label="Trained tree"><svg id="learned" role="img" aria-label="Learned decision tree"></svg></div><p class="note">Every level is drawn. Each leaf shows how many past applications ending there were approved ✓ and refused ✕. For a large tree, choose “Readable size”, then scroll or drag to move around. A tree asks about one variable at a time, so it can only imitate the “4 × salary” rule with a series of thresholds.</p></div>
+<h3 class="part" data-stop>How the tree is built</h3>
+<p class="text">We would like the <b>smallest</b> tree among those that fit the data, hoping it generalises to new applicants. Finding the smallest error-free tree is NP-complete (no known algorithm solves such problems in reasonable time as they grow). So we build the tree step by step: choose the best question for the current group, split it in two, and repeat inside each part. To avoid overfitting, we either apply a <b>stopping criterion</b> while growing the tree, or <b>prune</b> it afterwards.</p>
+<div class="panel"><h4>Choosing a question: the quality functional Q</h4>
+<p><b>The problem.</b> At each step the tree may ask about any of the variables, with any threshold. For the first question alone, our data offers <b>347</b> different splits. To keep the best one, we need a number that says how good a question is.</p>
+<p><b>What is a good question?</b> One that separates approved from refused, so that its two groups are <b>less mixed</b> than the group we started with. Compare two candidates for the first question:</p>
+<div class="three compare"><div><h5>Before any question</h5><div class="blab">Everyone: 300 applications</div><div class="bar"><i class="r" style="width:51.33%">154</i><i class="d" style="width:48.67%">146</i></div><p class="note">About half and half: very mixed.</p></div>
+<div><h5>“Salary &lt; 47.5 k€?”</h5><div class="blab">Yes: 124 applications</div><div class="bar"><i class="r" style="width:21.77%">27</i><i class="d" style="width:78.23%">97</i></div><div class="blab">No: 176 applications</div><div class="bar"><i class="r" style="width:72.16%">127</i><i class="d" style="width:27.84%">49</i></div><p class="note">Mostly refused on one side, mostly approved on the other. <b>Useful.</b></p></div>
+<div><h5>“Age &lt; 31.5 years?”</h5><div class="blab">Yes: 100 applications</div><div class="bar"><i class="r" style="width:37.00%">37</i><i class="d" style="width:63.00%">63</i></div><div class="blab">No: 200 applications</div><div class="bar"><i class="r" style="width:58.50%">117</i><i class="d" style="width:41.50%">83</i></div><p class="note">Both groups are still quite mixed. <b>Much less useful.</b></p></div></div>
+<div class="key" style="margin:0 0 14px"><span class="g">■ approved</span><span class="b">■ refused</span></div>
+<p><b>How to quantify it.</b> Let H(R), the <b>impurity</b>, measure how mixed a group R is: 0 if everyone in it got the same decision, larger when the classes are mixed (its formula is derived below). A question splits the group R<sub>m</sub> of node m into R<sub>ℓ</sub> (answer yes) and R<sub>r</sub> (answer no). Its quality is the impurity it removes:</p>
+<div class="math"><math display="block"><mi>Q</mi><mo>=</mo><munder><mrow class="ub"><mi>H</mi><mo stretchy="false">(</mo><msub><mi>R</mi><mi>m</mi></msub><mo stretchy="false">)</mo></mrow><mtext>before</mtext></munder><mo>−</mo><munder><mrow class="ub"><mrow><mo>[</mo><mfrac><mrow><mo stretchy="false">|</mo><msub><mi>R</mi><mi>ℓ</mi></msub><mo stretchy="false">|</mo></mrow><mrow><mo stretchy="false">|</mo><msub><mi>R</mi><mi>m</mi></msub><mo stretchy="false">|</mo></mrow></mfrac><mi>H</mi><mo stretchy="false">(</mo><msub><mi>R</mi><mi>ℓ</mi></msub><mo stretchy="false">)</mo><mo>+</mo><mfrac><mrow><mo stretchy="false">|</mo><msub><mi>R</mi><mi>r</mi></msub><mo stretchy="false">|</mo></mrow><mrow><mo stretchy="false">|</mo><msub><mi>R</mi><mi>m</mi></msub><mo stretchy="false">|</mo></mrow></mfrac><mi>H</mi><mo stretchy="false">(</mo><msub><mi>R</mi><mi>r</mi></msub><mo stretchy="false">)</mo><mo>]</mo></mrow></mrow><mtext>after, weighted by group size</mtext></munder></math></div>
+<p><b>Why weight by size?</b> |R| is the number of applications in R. A pure group of 2 people should count less than a mixed group of 150.</p>
+<p><b>The rule:</b> compute Q for every candidate and keep the question with the <b>largest</b> Q. Here the salary question scores <b>0.123</b> and the age question only <b>0.021</b>.</p></div>
+<h4 class="sub">Which impurity H?</h4>
+<p class="text">Many impurity functions exist (misclassification rate, entropy, Gini…). The <b>Gini impurity</b> is the most commonly used in classification, such as our loan decision. It is the probability that an element picked at random from a group is <b>mislabelled</b> if we label it at random, following the proportions of labels in that group.</p>
+<div class="panel"><div class="cols even"><div><label for="gk">Approved applications in a group <b id="gkv"></b></label><input type="range" id="gk" min="0" max="10" value="7"><div class="votes ten" id="gdots"></div><div class="key"><span class="g">■ approved</span><span class="b">● refused</span></div></div><div><p id="gtxt"></p></div></div></div>
+<h4 class="sub">Deriving H(R)</h4>
+<div class="cols even"><div class="panel"><p>A group R has K classes, and <math><msub><mi>p</mi><mi>k</mi></msub></math> is the share of class k in it. These shares sum to 1.</p>
+<ol><li>Pick an application at random. Its true class <math><mi>Y</mi><mspace width="0.15em"/></math> is k with probability <math><msub><mi>p</mi><mi>k</mi></msub></math>.</li><li>Give it a random label <math><mover><mi>Y</mi><mo stretchy="false">^</mo></mover></math>, drawn <b>independently</b> with the same proportions.</li></ol>
+<p>The Gini impurity is the probability that this label is wrong:</p><div class="math"><math display="block"><mi>H</mi><mo stretchy="false">(</mo><mi>R</mi><mo stretchy="false">)</mo><mo>=</mo><mi>P</mi><mo stretchy="false">(</mo><mover><mi>Y</mi><mo stretchy="false">^</mo></mover><mo>≠</mo><mi>Y</mi><mo stretchy="false">)</mo></math></div></div>
+<div class="panel"><p><b>1. Split by true class.</b> The cases <math><mi>Y</mi><mo>=</mo><mi>k</mi></math> do not overlap and cover every possibility:</p><div class="math"><math display="block"><mi>H</mi><mo stretchy="false">(</mo><mi>R</mi><mo stretchy="false">)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>K</mi></munderover><mi>P</mi><mo stretchy="false">(</mo><mi>Y</mi><mo>=</mo><mi>k</mi><mo>∩</mo><mover><mi>Y</mi><mo stretchy="false">^</mo></mover><mo>≠</mo><mi>k</mi><mo stretchy="false">)</mo></math></div>
+<p><b>2. Use independence</b> to turn each term into a product:</p><div class="math"><math display="block"><mi>H</mi><mo stretchy="false">(</mo><mi>R</mi><mo stretchy="false">)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>K</mi></munderover><mi>P</mi><mo stretchy="false">(</mo><mi>Y</mi><mo>=</mo><mi>k</mi><mo stretchy="false">)</mo><mo>⋅</mo><mi>P</mi><mo stretchy="false">(</mo><mover><mi>Y</mi><mo stretchy="false">^</mo></mover><mo>≠</mo><mi>k</mi><mo stretchy="false">)</mo></math></div><div class="math"><math display="block"><mi>H</mi><mo stretchy="false">(</mo><mi>R</mi><mo stretchy="false">)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>K</mi></munderover><msub><mi>p</mi><mi>k</mi></msub><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mi>k</mi></msub><mo stretchy="false">)</mo></math></div>
+<p><b>3. Our loan decision</b> has two classes, with shares p (approved) and 1 − p (refused):</p><div class="math"><math display="block"><mi>H</mi><mo stretchy="false">(</mo><mi>R</mi><mo stretchy="false">)</mo><mo>=</mo><mi>p</mi><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo stretchy="false">)</mo><mo>+</mo><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo stretchy="false">)</mo><mi>p</mi><mo>=</mo><mn>2</mn><mi>p</mi><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo stretchy="false">)</mo></math></div></div></div>
+<h4 class="sub">Try one question on one variable</h4>
+<div class="cols"><div class="panel">
+<div class="row" id="feat"></div><label for="thr">Threshold <b id="thrv"></b></label><input type="range" id="thr">
+<div class="row"><button class="main" id="best">Best threshold for this variable</button><button id="bestAll">Best split across all variables</button><button id="splitReset">Reset</button></div>
+<div id="sides"></div><p id="calc" aria-live="polite"></p></div>
+<div class="stack"><div class="panel"><canvas id="splitMap" width="900" height="340"></canvas><div class="key"><span class="g">■ approved</span><span class="b">■ refused</span></div></div>
+<div class="panel" id="gainBox"><canvas id="gain" width="900" height="220"></canvas><p class="note">Gain Q for every threshold of this variable.</p></div></div></div>
+<h4 class="sub">Avoiding overfitting: when to stop</h4>
+<div class="cols even"><div class="panel"><h4>Stopping criteria</h4><p>When do we stop asking and give an answer?</p><ul><li><b>Maximum depth:</b> at most 3 questions per applicant.</li><li><b>Minimum group size:</b> do not write a new rule for only 3 applicants.</li><li><b>Pure group:</b> everyone here was approved, so there is nothing left to ask.</li><li><b>Small gain:</b> if asking about age barely separates approved from refused, do not ask.</li></ul></div>
+<div class="panel"><h4>Pruning</h4><p>First grow a large tree, then cut back the branches that do not help on applications kept aside for checking.</p><p>Example: a branch that ends in “refuse if the applicant is exactly 37” was probably created to fit one exception. Pruning replaces that branch with a single leaf.</p></div></div>
+</section>
+
+<section id="forest">
+<h2>Random forest</h2>
+<p class="text">A single tree is easy to draw and to explain. It is also <b>unstable</b>: trained on slightly different past applications, it can ask different questions and give the same applicant a different decision. In statistical terms, it has a high <b>variance</b>. The remedy is to train many trees, an <b>ensemble</b>, and let them vote. A <b>random forest</b> is such an ensemble of decision trees.</p>
+<div class="panel"><h3>Why is a forest better than one tree?</h3>
+<div class="cols even"><div>
+<p><b>1. A tree's answer is random.</b> With other training data, tree n might answer differently for the same applicant x. Call its answer <math><msub><mi>b</mi><mi>n</mi></msub><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></math>: 1 to approve, 0 to refuse. Its variance σ² measures how much the answer changes from one training sample to another. This is the instability described above: the larger σ², the less we can rely on one tree.</p>
+<p><b>2. A forest averages N answers</b>, which gives the share of trees voting to approve:</p><div class="math"><math display="block"><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><msub><mi>b</mi><mi>n</mi></msub><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></math></div>
+<p>So the question is: how large is the variance of this average? We assume every tree has the same variance σ², and every pair of trees the same correlation ρ, since all are built in the same way.</p></div>
+<div>
+<p><b>3. The variance of a sum</b> adds each tree's own variance and, <b>twice</b>, the covariance of every pair of trees (how much they vary together). The factor 1/N comes out squared:</p><div class="math"><math display="block"><mtext>Var</mtext><mo stretchy="false">(</mo><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo stretchy="false">)</mo><mo>=</mo><mfrac><mn>1</mn><msup><mi>N</mi><mn>2</mn></msup></mfrac><mrow><mo>[</mo><munder><mo>∑</mo><mi>n</mi></munder><mtext>Var</mtext><mo stretchy="false">(</mo><msub><mi>b</mi><mi>n</mi></msub><mo stretchy="false">)</mo><mo>+</mo><mn>2</mn><munder><mo>∑</mo><mrow><mi>n</mi><mo>&lt;</mo><mi>k</mi></mrow></munder><mtext>Cov</mtext><mo stretchy="false">(</mo><msub><mi>b</mi><mi>n</mi></msub><mo>,</mo><msub><mi>b</mi><mi>k</mi></msub><mo stretchy="false">)</mo><mo>]</mo></mrow></math></div>
+<p><b>4. Count the terms.</b> There are N variances, each equal to σ², and N(N − 1)/2 pairs of trees, each with covariance ρσ²:</p><div class="math"><math display="block"><mtext>Var</mtext><mo stretchy="false">(</mo><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo stretchy="false">)</mo><mo>=</mo><mfrac><mn>1</mn><msup><mi>N</mi><mn>2</mn></msup></mfrac><mrow><mo>[</mo><mi>N</mi><msup><mi>σ</mi><mn>2</mn></msup><mo>+</mo><mn>2</mn><mo>⋅</mo><mfrac><mrow><mi>N</mi><mo stretchy="false">(</mo><mi>N</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><mn>2</mn></mfrac><mo>⋅</mo><mi>ρ</mi><msup><mi>σ</mi><mn>2</mn></msup><mo>]</mo></mrow></math></div>
+<p><b>5. Simplify:</b></p><div class="math"><math display="block"><mtext>Var</mtext><mo stretchy="false">(</mo><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo stretchy="false">)</mo><mo>=</mo><munder><mrow class="ub"><mi>ρ</mi><msup><mi>σ</mi><mn>2</mn></msup></mrow><mtext>floor</mtext></munder><mo>+</mo><munder><mrow class="ub"><mfrac><mrow><mn>1</mn><mo>−</mo><mi>ρ</mi></mrow><mi>N</mi></mfrac><msup><mi>σ</mi><mn>2</mn></msup></mrow><mtext>shrinks with N</mtext></munder></math></div></div></div>
+<div class="cols even" style="margin-top:8px"><ul><li><b>One tree</b> (N = 1): the variance is σ².</li><li><b>Independent trees</b> (ρ = 0): the variance is σ²/N, which goes to 0 as trees are added.</li><li><b>Identical trees</b> (ρ = 1): it stays σ². Asking the same tree many times changes nothing.</li></ul>
+<div><p><b>Real forests</b> are in between: adding trees removes the second term, but the floor ρσ² remains. To lower it, the trees must be <b>less alike</b>.</p><p class="note">Example with ρ = 0.3 and 100 trees: 0.307 σ² instead of σ². The formula is exact for averages; for majority votes, read it as intuition.</p></div></div></div>
+<p class="text">To make the trees less alike, <b>Leo Breiman</b> used two sources of randomness:</p>
+<div class="cols even"><div class="panel"><h3>Bagging (1996)</h3><p>Short for bootstrap aggregating. Each tree is trained on its own sample of ℓ applications drawn <b>with replacement</b>, so some appear several times and others not at all. The forest takes the majority vote.</p></div>
+<div class="panel"><h3>Random features: m (Random Forests, 2001)</h3><p>At <b>every split</b>, the tree may only choose among m variables drawn at random out of d = 5. A smaller m makes trees differ more, but each one may be weaker. m = 5 is plain bagging; a usual choice is about √d, here 2.</p></div></div>
+<h3 class="sub" data-stop>Forest lab</h3>
+<div class="panel controls"><span>Variables per split, m</span><span class="row" id="mtry"></span><span class="row"><button class="main" id="trainOne">Draw a sample and train a tree</button><button data-add="10">Add 10 trees</button><button data-add="100">Add 100</button><button id="bagReset">Reset</button></span></div>
+<div class="cols" style="margin-top:16px"><div class="panel"><h3>Bootstrap sample</h3><canvas id="boot" width="700" height="336"></canvas><p class="note">One square per application. Empty: left out. Numbers: drawn more than once.</p><p id="bootTxt" aria-live="polite"></p></div>
+<div class="panel"><h3 id="growTitle">The new tree</h3><svg id="grow" role="img" aria-label="Tree being trained"></svg><p class="note">Under each question: the variables that split was allowed to choose from. First three levels shown.</p></div></div>
+<div class="panel" style="margin-top:16px"><h3>Trees in the forest</h3><div class="thumbs" id="thumbs"></div></div>
+<div class="cols" style="margin-top:16px"><div class="panel"><div class="stats"><div class="stat"><span id="bagN"></span><small>trees voting</small></div><div class="stat"><span id="bagAcc"></span><small>forest correct on test data</small></div><div class="stat"><span id="bagOne"></span><small>average single tree</small></div><div class="stat"><span id="bagDis"></span><small>how often two trees disagree</small></div></div>
+<h3>How to read the graph</h3><ul class="note"><li><b>Horizontal:</b> number of trees voting.</li><li><b>Vertical:</b> share of 1,500 new applications decided correctly.</li><li><b>Solid lines:</b> the forest, one colour per m you have trained.</li><li><b>Dashed line:</b> an average single tree for the current m. The gap above it is what voting adds.</li><li>With few trees the line jumps; with many it levels off.</li></ul></div>
+<div class="panel"><canvas id="bagChart" width="900" height="440"></canvas><div class="key" id="chartKey"></div></div></div>
+<h3 class="sub" data-stop>Out-of-bag error</h3>
+<p class="text">Each tree learns from its own random draw of 300 applications, its “bag”. Since the same application can be drawn more than once, others are never drawn: on average about <b>37%</b>, roughly 110 of the 300. For that tree they are <b>out-of-bag</b>. It has never seen them, so they test it fairly, like new applicants. To test the whole forest:</p>
+<ol class="text"><li>Take one past application.</li><li>Let only the trees that never saw it vote.</li><li>Compare their majority with the recorded decision: right or wrong?</li><li>Repeat for all 300. The <b>share of wrong answers</b> is the out-of-bag error.</li></ol>
+<p class="text">No data has to be set aside for testing. The same steps, written as a formula:</p>
+<div class="panel"><div class="cols even"><div><div class="math"><math display="block"><mtext>OOB</mtext><mo>=</mo><mfrac><mn>1</mn><mi>ℓ</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>ℓ</mi></munderover><mo stretchy="false">[</mo><msub><mi>y</mi><mi>i</mi></msub><mo>≠</mo><mtext>majority of</mtext><mspace width="0.4em"/><mo stretchy="false">{</mo><msub><mi>b</mi><mi>n</mi></msub><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo>:</mo><msub><mi>x</mi><mi>i</mi></msub><mo>∉</mo><msub><mi>X</mi><mi>n</mi></msub><mo stretchy="false">}</mo><mo stretchy="false">]</mo></math></div>
+<p><b>What it measures:</b> how often the forest is likely to be wrong on new applicants. Lower is better.</p></div>
+<dl class="defs">
+<dt><math><mi>ℓ</mi></math></dt><dd>number of past applications, here 300</dd>
+<dt><math><mi>i</mi></math></dt><dd>one of those applications, from 1 to <math><mi>ℓ</mi></math></dd>
+<dt><math><msub><mi>x</mi><mi>i</mi></msub></math></dt><dd>the five answers of applicant <math><mi>i</mi></math>: age, salary, experience, other loans, loan amount</dd>
+<dt><math><msub><mi>y</mi><mi>i</mi></msub></math></dt><dd>the recorded decision for that applicant: approved or refused</dd>
+<dt><math><msub><mi>X</mi><mi>n</mi></msub></math></dt><dd>the bootstrap sample (the “bag”) used to train tree number <math><mi>n</mi></math></dd>
+<dt><math><msub><mi>b</mi><mi>n</mi></msub><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo stretchy="false">)</mo></math></dt><dd>the decision of tree <math><mi>n</mi></math> (written <math><msub><mi>b</mi><mi>n</mi></msub></math>) for applicant <math><mi>i</mi></math></dd>
+<dt><math><msub><mi>x</mi><mi>i</mi></msub><mo>∉</mo><msub><mi>X</mi><mi>n</mi></msub></math></dt><dd>applicant <math><mi>i</mi></math> was not drawn for tree <math><mi>n</mi></math>, so this tree may vote</dd>
+<dt><math><mo stretchy="false">[</mo><mo>…</mo><mo stretchy="false">]</mo></math></dt><dd>1 if the statement inside is true (here: a mistake), 0 otherwise</dd>
+</dl></div></div>
+<div class="cols" style="margin-top:16px"><div class="panel"><h3>One applicant</h3><label for="who">Application number <b id="whov"></b></label><input type="range" id="who" min="1" max="300" value="7"><p id="whoTxt" aria-live="polite"></p><div class="votes" id="oobVotes"></div><p class="note">One square per tree in the lab. Grey: it trained on this applicant, so it may not vote. Green square: approve. Orange circle: refuse.</p></div>
+<div class="panel"><h3 id="oobTitle">All applicants</h3><p id="oobNow" aria-live="polite"></p><canvas id="oobChart" width="900" height="440" role="img" aria-label="Out-of-bag error and test error against number of trees"></canvas><div class="key" id="oobKey"></div><p class="note">One solid line per value of m trained in the lab: pick another m above and add trees to compare. The m buttons also choose which forest is detailed here, and the dashed line follows it. With few trees, each applicant has only a few voters (about 37% of the forest), so the out-of-bag error starts high, then comes down towards the error on new applications. With only 300 past applications, a gap of a few points can remain.</p></div></div>
+</section>
+
+<section id="finale">
+<h2>Using the random forest</h2>
+<p class="text">Test the random forest on a new applicant.</p>
+<div class="cols"><div class="panel"><div id="a7"></div><div class="row"><button class="main" id="ask">Ask the forest</button></div>
+<div class="row"><button data-q="45,85,20,0,80">Comfortable file</button><button data-q="23,25,1,2,90">Fragile file</button><button data-q="32,51,6,1,100">Borderline file</button></div></div>
+<div class="panel"><p class="verdict" id="v7" aria-live="polite">Press “Ask the forest”.</p><div class="votes" id="votes"></div><div class="key"><span class="g">■ approve</span><span class="b">● refuse</span></div>
+<div class="stats"><div class="stat"><span id="single">–</span><small>one deep tree says</small></div><div class="stat"><span id="truth">–</span><small>the rules of section 1 say</small></div></div>
+<p class="note">The rules are known here only because we generated the data.</p></div></div>
+</section>
+<footer>All applications are synthetic, generated with a fixed random seed. References: L. Breiman, “Bagging Predictors”, Machine Learning 24 (1996); “Random Forests”, Machine Learning 45 (2001). Use Page Up and Page Down to move between sections.<p class="author">by Paul Nicolas</p></footer>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), pct=v=>(100*v).toFixed(1)+'%';
+const F=[{n:'Age',min:16,max:65,u:' years'},{n:'Salary',min:15,max:100,u:' k€'},{n:'Experience',min:0,max:30,u:' years'},{n:'Other loans',min:0,max:6,u:''},{n:'Loan amount',min:5,max:300,u:' k€'}];
+const SHORT=['Age','Salary','Experience','Loans','Amount'], D=F.length, L=300;
+function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// the bank's rules: the hand-written tree of section 1
+const truth=x=>x[0]<18?0:x[4]>4*x[1]?0:x[3]>3?0:x[1]<50?(x[2]<10?0:1):1;
+const NOISE=0.08, LOANS=[.35,.6,.77,.88,.94,.98,1];
+function make(n,seed){const r=rng(seed),d=[];for(let i=0;i<n;i++){const age=16+Math.floor(r()*50),exp=Math.floor(r()*(Math.min(30,age-16)+1)),sal=15+Math.floor(r()*86),u=r(),loans=LOANS.findIndex(c=>u<c),amount=5+Math.floor(r()*296),x=[age,sal,exp,loans,amount];d.push({x,y:r()<NOISE?1-truth(x):truth(x)})}return d}
+const TRAIN=make(L,11), TEST=make(1500,999);
+const gini=(k,n)=>n?2*(k/n)*(1-k/n):0;
+function bestSplit(d,feats){const n=d.length,K=d.reduce((s,p)=>s+p.y,0);let best=null;for(const f of feats){const s=[...d].sort((a,b)=>a.x[f]-b.x[f]);let k=0;for(let i=0;i<n-1;i++){k+=s[i].y;if(s[i].x[f]===s[i+1].x[f])continue;const nl=i+1,q=gini(K,n)-nl/n*gini(k,nl)-(n-nl)/n*gini(K-k,n-nl);if(!best||q>best.q+1e-12)best={f,t:(s[i].x[f]+s[i+1].x[f])/2,q}}}return best}
+function grow(d,depth,m,r,level=0){const n=d.length,k=d.reduce((s,p)=>s+p.y,0),node={n,k,c:2*k>n?1:2*k<n?0:1};if(level>=depth||k===0||k===n||n<2)return node;
+ let feats=F.map((_,i)=>i);if(m<D){for(let i=D-1;i>0;i--){const j=Math.floor(r()*(i+1));[feats[i],feats[j]]=[feats[j],feats[i]]}
+ // as in common implementations, keep drawing if none of the m drawn features can split
+ let usable=feats.filter(f=>d.some(p=>p.x[f]!==d[0].x[f]));feats=usable.slice(0,m)}
+ const s=bestSplit(d,feats);if(!s)return node;node.f=s.f;node.t=s.t;node.tried=feats;node.l=grow(d.filter(p=>p.x[s.f]<s.t),depth,m,r,level+1);node.r=grow(d.filter(p=>p.x[s.f]>=s.t),depth,m,r,level+1);return node}
+const pred=(t,x)=>{while(t.l)t=x[t.f]<t.t?t.l:t.r;return t.c};
+const acc=(fn,d)=>d.reduce((s,p)=>s+(fn(p.x)===p.y),0)/d.length;
+function sample(d,r){const c=new Array(d.length).fill(0),s=[];for(let i=0;i<d.length;i++){const j=Math.floor(r()*d.length);c[j]++;s.push(d[j])}return{c,s}}
+// a forest that keeps running vote totals so charts stay fast
+function Forest(data,m,seed,test=TEST){const r=rng(seed),F_={trees:[],counts:[],votes:new Array(test.length).fill(0),oobV:data.map(()=>[0,0]),hist:[],oneSum:0,pending:null,draw(){return this.pending=sample(data,r)},add(k){for(let a=0;a<k;a++){const b=this.pending||sample(data,r),t=grow(b.s,40,m,r);this.pending=null;this.trees.push(t);this.counts.push(b.c);const N=this.trees.length;let ok=0,fo=0;test.forEach((p,i)=>{const v=pred(t,p.x);this.votes[i]+=v;ok+=v===p.y;fo+=(2*this.votes[i]>=N?1:0)===p.y});this.oneSum+=ok/test.length;let e=0,u=0;data.forEach((p,i)=>{const o=this.oobV[i];if(!b.c[i]){o[0]+=pred(t,p.x);o[1]++}if(o[1]){u++;e+=(2*o[0]>=o[1]?1:0)!==p.y}});this.hist.push({test:1-fo/test.length,oob:u?e/u:null,wrong:e,judged:u})}return this},
+ share(x){let s=0;for(const t of this.trees)s+=pred(t,x);return s/this.trees.length},acc(){return 1-this.hist.at(-1).test},one(){return this.oneSum/this.trees.length},
+ disagree(){const N=this.trees.length;return this.votes.reduce((s,v)=>s+2*v*(N-v)/(N*(N-1)),0)/this.votes.length}};return F_}
+
+/* drawing */
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const M={l:76,r:14,t:14,b:46};
+function axes(c,xl,yl,x0,x1,y0,y1,fx=v=>v,fy=v=>v){const g=c.getContext('2d'),W=c.width,H=c.height;g.clearRect(0,0,W,H);const X=v=>M.l+(v-x0)/(x1-x0)*(W-M.l-M.r),Y=v=>H-M.b-(v-y0)/(y1-y0)*(H-M.t-M.b);
+ const frame=()=>{g.strokeStyle=css('--line');g.lineWidth=1.5;g.strokeRect(M.l,M.t,W-M.l-M.r,H-M.t-M.b);g.fillStyle=css('--muted');g.font='19px system-ui';for(let i=0;i<=4;i++){const xv=x0+(x1-x0)*i/4,yv=y0+(y1-y0)*i/4;g.textAlign=i===4?'right':'center';g.fillText(fx(Math.round(xv*100)/100),X(xv),H-M.b+22);g.textAlign='right';g.fillText(fy(Math.round(yv*1000)/1000),M.l-7,Y(yv)+(i===0?0:i===4?12:6))}g.textAlign='center';g.fillText(xl,(M.l+W)/2,H-4);g.save();g.translate(15,(H-M.b)/2);g.rotate(-Math.PI/2);g.fillText(yl,0,0);g.restore()};return{g,X,Y,frame}}
+function dot(g,x,y,cls,alpha=1,s=6){g.globalAlpha=alpha;g.strokeStyle=g.fillStyle=css(cls?'--good':'--bad');if(cls){g.beginPath();g.arc(x,y,s,0,7);g.fill()}else{g.lineWidth=3;g.beginPath();g.moveTo(x-s,y-s);g.lineTo(x+s,y+s);g.moveTo(x+s,y-s);g.lineTo(x-s,y+s);g.stroke()}g.globalAlpha=1}
+function lines(c,series,xl,yl,x0,x1,y0,y1,fy,mark){const a=axes(c,xl,yl,x0,x1,y0,y1,v=>Math.round(v),fy),g=a.g;a.frame();for(const s of series){g.strokeStyle=css(s.col);g.lineWidth=s.w||3;g.setLineDash(s.dash?[9,7]:[]);g.beginPath();let on=false;for(const[x,y]of s.pts){if(y==null){on=false;continue}on?g.lineTo(a.X(x),a.Y(y)):g.moveTo(a.X(x),a.Y(y));on=true}g.stroke();if(s.pts.length===1&&s.pts[0][1]!=null){g.fillStyle=css(s.col);g.beginPath();g.arc(a.X(s.pts[0][0]),a.Y(s.pts[0][1]),5,0,7);g.fill()}}g.setLineDash([]);if(mark!=null){g.strokeStyle=css('--ink');g.lineWidth=2;g.beginPath();g.moveTo(a.X(mark),M.t);g.lineTo(a.X(mark),c.height-M.b);g.stroke()}}
+const showVal=(f,v)=>v+F[f].u;
+function sliders(host,prefix,vals,cb,ageMin=16){host.innerHTML=F.map((f,i)=>`<label for="${prefix}${i}">${['Age','Annual salary','Experience','Number of other loans','Loan amount requested'][i]} <b id="${prefix}${i}v"></b></label><input type="range" id="${prefix}${i}" min="${i===0?ageMin:f.min}" max="${f.max}" value="${vals[i]}">`).join('');
+ const get=()=>F.map((_,i)=>+$(prefix+i).value);const upd=()=>{const age=+$(prefix+0).value,e=$(prefix+2);if(+e.value>Math.max(0,age-16))e.value=Math.max(0,age-16);get().forEach((v,i)=>$(prefix+i+'v').textContent=showVal(i,v));cb(get())};host.oninput=upd;return{get,set(v){v.forEach((x,i)=>$(prefix+i).value=x);upd()},upd}}
+
+/* 1 hand tree */
+const hand={i:0,q:'Age under 18?',x:150,y:35,yes:{leaf:'Refuse',x:62,y:118},no:{i:1,q:'Loan over 4 × yearly salary?',x:272,y:118,yes:{leaf:'Refuse',x:140,y:202},no:{i:2,q:'More than 3 other loans?',x:392,y:202,yes:{leaf:'Refuse',x:262,y:286},no:{i:3,q:'Salary under 50 k€?',x:512,y:286,yes:{i:4,q:'Experience under 10 years?',x:390,y:370,yes:{leaf:'Refuse',x:300,y:452},no:{leaf:'Approve',x:480,y:452}},no:{leaf:'Approve',x:660,y:370}}}}};
+const tests=[x=>x[0]<18,x=>x[4]>4*x[1],x=>x[3]>3,x=>x[1]<50,x=>x[2]<10];
+function drawHand(x){const path=new Set();let n=hand;while(n){path.add(n);if(n.leaf)break;n=tests[n.i](x)?n.yes:n.no}
+ let e='',b='',leaf;const walk=n=>{const on=path.has(n);if(n.leaf){if(on)leaf=n.leaf;const col=n.leaf==='Approve'?'good':'bad';b+=`<rect x="${n.x-60}" y="${n.y-20}" width="120" height="40" rx="20" fill="var(--${on?col+'-soft':'panel'})" stroke="var(--${on?col:'line'})" stroke-width="${on?4:2}"/><text x="${n.x}" y="${n.y+6}" text-anchor="middle" fill="var(--ink)" font-size="17">${n.leaf}</text>`;return}
+  for(const[k,c]of[['yes',n.yes],['no',n.no]]){const hot=on&&path.has(c);e+=`<line x1="${n.x}" y1="${n.y+20}" x2="${c.x}" y2="${c.y-20}" stroke="var(--${hot?'accent':'line'})" stroke-width="${hot?6:2}"/><text x="${(n.x+c.x)/2+(k==='yes'?-14:14)}" y="${(n.y+c.y)/2+4}" text-anchor="${k==='yes'?'end':'start'}" fill="var(--muted)" font-size="15">${k}</text>`;walk(c)}
+  const w=n.q.length*8.6+26;b+=`<rect x="${n.x-w/2}" y="${n.y-20}" width="${w}" height="40" rx="6" fill="var(--panel)" stroke="var(--${on?'accent':'line'})" stroke-width="${on?4:2}"/><text x="${n.x}" y="${n.y+6}" text-anchor="middle" fill="var(--ink)" font-size="17">${n.q}</text>`};walk(hand);$('handTree').innerHTML=e+b;
+ $('v1').innerHTML=`Decision: <span class="${leaf==='Approve'?'g':'b'}">${leaf}</span>`}
+const s1=sliders($('a1'),'h',[29,42,6,1,90],drawHand);
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>s1.set(b.dataset.p.split(',').map(Number)));
+
+// one variable only: stacked counts of past decisions along it
+function histogram(c,f,t){const w=[3,5,2,1,15][f],lo=f===3?-.5:F[f].min,hi=f===3?6.5:F[f].max+1,bins=[];for(let v=lo;v<hi;v+=w){const d=TRAIN.filter(p=>p.x[f]>=v&&p.x[f]<v+w);bins.push({v,y:d.filter(p=>p.y).length,n:d.length})}
+ const top=Math.ceil(Math.max(...bins.map(b=>b.n))/4)*4,a=axes(c,['Age (years)','Salary (k€ per year)','Experience (years)','Number of other loans','Loan amount (k€)'][f],'Applications',lo,hi,0,top,v=>f===3?'':Math.round(v),v=>Math.round(v)),g=a.g;
+ for(const b of bins){const x0=a.X(b.v)+2,wd=Math.max(1,a.X(Math.min(hi,b.v+w))-a.X(b.v)-4);g.fillStyle=css('--good');g.fillRect(x0,a.Y(b.y),wd,a.Y(0)-a.Y(b.y));g.fillStyle=css('--bad');g.fillRect(x0,a.Y(b.n),wd,a.Y(b.y)-a.Y(b.n))}
+ a.frame();if(f===3){g.fillStyle=css('--muted');g.textAlign='center';for(let k=0;k<=6;k++)g.fillText(k,a.X(k),c.height-M.b+22)}g.strokeStyle=css('--ink');g.lineWidth=4;g.beginPath();g.moveTo(a.X(t),M.t);g.lineTo(a.X(t),c.height-M.b);g.stroke()}
+/* 2 split */
+let sf=1;const thr=$('thr');
+function setFeat(f,t){sf=f;thr.min=F[f].min+.5;thr.max=F[f].max-.5;thr.step=f===3?1:.5;thr.value=t??[30,35,5,1.5,150][f];[...$('feat').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===f));drawSplit()}
+function stat(t){const L=TRAIN.filter(p=>p.x[sf]<t),R=TRAIN.filter(p=>p.x[sf]>=t),k=d=>d.reduce((s,p)=>s+p.y,0),n=TRAIN.length,H=gini(k(TRAIN),n),hl=gini(k(L),L.length),hr=gini(k(R),R.length);return{L,R,kl:k(L),kr:k(R),H,hl,hr,q:H-L.length/n*hl-R.length/n*hr}}
+function drawSplit(){const t=+thr.value,s=stat(t),f=sf;$('thrv').textContent=t+F[f].u;
+ const side=(name,d,k,h)=>`<div><b>${name}</b>: ${d.length} applicants, H = ${h.toFixed(3)}</div><div class="bar"><i class="r" style="width:${d.length?100*k/d.length:0}%">${k} approved</i><i class="d" style="width:${d.length?100*(d.length-k)/d.length:0}%">${d.length-k} refused</i></div>`;
+ $('sides').innerHTML=side('Below the threshold',s.L,s.kl,s.hl)+side('At or above it',s.R,s.kr,s.hr);
+ $('calc').innerHTML=`Q = ${s.H.toFixed(3)} − ${s.L.length}/${L} × ${s.hl.toFixed(3)} − ${s.R.length}/${L} × ${s.hr.toFixed(3)} = <b>${s.q.toFixed(3)}</b>`;
+ histogram($('splitMap'),f,t);
+ const pts=[];for(let v=+thr.min;v<=+thr.max;v+=+thr.step)pts.push([v,stat(v).q]);const top=Math.max(...F.map((_,j)=>j).map(j=>bestSplit(TRAIN,[j]).q))*1.1;
+ lines($('gain'),[{pts,col:'--accent'}],F[f].n,'Gain Q',f===3?0:+thr.min,f===3?8:+thr.max,0,top,v=>v.toFixed(2),t)}
+F.forEach((f,i)=>{const b=document.createElement('button');b.textContent=f.n;b.onclick=()=>setFeat(i);$('feat').append(b)});
+thr.oninput=drawSplit;$('splitReset').onclick=()=>setFeat(1);
+const showBest=feats=>{const b=bestSplit(TRAIN,feats);setFeat(b.f,b.t)};
+$('best').onclick=()=>showBest([sf]);$('bestAll').onclick=()=>showBest(F.map((_,i)=>i));
+
+/* 2 training: depth and overfitting */
+const label=t=>`${SHORT[t.f]} < ${t.t}${t.f===1||t.f===4?' k€':''}?`;
+const leafCount=t=>t.l?leafCount(t.l)+leafCount(t.r):1;
+// "yes"/"no" on a branch: half-way between the two boxes, but never far from the question on long branches
+function branch(x,y,cx,cy,yes,below){const dx=cx-x,side=yes?-1:1;let f=(below+cy-y-18)/2/(cy-y),tx=x+dx*f+side*7,ty=y+(cy-y)*f+4,anchor=yes?'end':'start';
+ if(Math.abs(dx*f)>92){f=92/Math.abs(dx);tx=x+side*92;ty=y+(cy-y)*f-7;anchor='middle'}
+ return`<text class="yn" x="${tx}" y="${ty}" text-anchor="${anchor}" font-size="13" font-weight="600" fill="var(--muted)" stroke="var(--panel)" stroke-width="4" paint-order="stroke">${yes?'yes':'no'}</text>`}
+// draws the first `maxD` levels; `shown` limits levels during the training animation
+function drawTreeSvg(s,t,maxD,{tried=false,shown=99,mini=false}={}){const slots=[];const lay=(n,d)=>{const o={n,d};if(n.l&&d<maxD){o.l=lay(n.l,d+1);o.r=lay(n.r,d+1);o.x=(o.l.x+o.r.x)/2}else{o.x=slots.length;slots.push(o)}return o};const root=lay(t,0),step=tried?140:mini?26:92,W=mini?Math.max(1,slots.length)*step:Math.max(tried?720:760,slots.length*step),gap=mini?34:tried?96:80,X=i=>(i+.5)*W/slots.length,Y=d=>(mini?12:28)+d*gap;let e='',b='',yn='',md=0;
+ const walk=o=>{if(o.d>shown)return;md=Math.max(md,o.d);const n=o.n,x=X(o.x),y=Y(o.d),col=n.c?'good':'bad';if(o.l){if(o.d<shown)for(const c of[o.l,o.r]){e+=`<line x1="${x}" y1="${y}" x2="${X(c.x)}" y2="${Y(c.d)}" stroke="var(--${mini?'muted':'line'})" stroke-width="2"/>`;if(!mini)yn+=branch(x,y,X(c.x),Y(c.d),c===o.l,tried?38:18);walk(c)}
+   if(mini){b+=`<circle cx="${x}" cy="${y}" r="8" fill="var(--accent)"><title>${label(n).replace('<','&lt;')}</title></circle>`;return}
+   const w=132;b+=`<rect x="${x-w/2}" y="${y-18}" width="${w}" height="${tried?56:36}" rx="5" fill="var(--panel)" stroke="var(--accent)" stroke-width="1.5"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="${tried?11.5:13}" font-weight="600" fill="var(--ink)">${label(n).replace('<','&lt;')}</text>${tried?`<text x="${x}" y="${y+21}" text-anchor="middle" font-size="10" fill="var(--muted)">from: ${n.tried.length===D?'all '+D:n.tried.map(f=>['Age','Salary','Exp.','Loans','Amount'][f]).join(', ')}</text>`:''}`}
+  else{if(mini){b+=`<rect x="${x-9}" y="${y-8}" width="18" height="16" rx="${n.l?2:8}" fill="var(--${col})" opacity="${n.l?.45:1}"/>`;return}b+=`<rect x="${x-40}" y="${y-18}" width="80" height="${n.l?48:36}" rx="16" fill="var(--${col}-soft)" stroke="var(--${col})"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" fill="var(--ink)">${n.k} ✓ ${n.n-n.k} ✕</text>${n.l?`<text x="${x}" y="${y+21}" text-anchor="middle" font-size="11" fill="var(--ink)">goes on…</text>`:''}`}};walk(root);
+ s.setAttribute('viewBox',`0 0 ${W} ${Y(mini||shown<99?maxD:md)+(mini?14:44)}`);s.innerHTML=e+yn+b;return{W,rootX:X(root.x),levels:md}}
+let page=0;
+function drawData(){const rows=TRAIN.slice(page*8,page*8+8),yes=TRAIN.filter(p=>p.y).length;$('data').innerHTML=`<table><tr><th>Application</th><th>Age</th><th>Salary (k€)</th><th>Experience</th><th>Other loans</th><th>Amount (k€)</th><th>Decision</th></tr>${rows.map((p,i)=>`<tr><td>#${page*8+i+1}</td>${p.x.map(v=>`<td>${v}</td>`).join('')}<td class="${p.y?'g':'b'}">${p.y?'Approved':'Refused'}</td></tr>`).join('')}</table>`;$('dataSum').textContent=`${L} applications in total: ${yes} approved, ${L-yes} refused.`}
+$('moreData').onclick=()=>{page=(page+1)%Math.floor(L/8);drawData()};
+const depthCurve=Array.from({length:16},(_,i)=>{const t=grow(TRAIN,i+1,D,Math.random);return[i+1,acc(x=>pred(t,x),TRAIN),acc(x=>pred(t,x),TEST)]});
+let zoom=false,treeSize=null;
+// whole tree: fit the panel width; readable size: natural size inside a scrollable box, starting at the first question
+function sizeTree(){const box=$('treeBox'),s=$('learned');box.classList.toggle('zoom',zoom);$('fitTree').setAttribute('aria-pressed',!zoom);$('zoomTree').setAttribute('aria-pressed',zoom);s.style.width='100%';if(!zoom)return;
+ const w=Math.max(box.clientWidth,treeSize.W);s.style.width=w+'px';box.scrollTop=0;box.scrollLeft=treeSize.rootX*w/treeSize.W-box.clientWidth/2}
+$('fitTree').onclick=()=>{zoom=false;sizeTree()};$('zoomTree').onclick=()=>{zoom=true;sizeTree()};addEventListener('resize',()=>{if(treeSize)sizeTree()});
+let drag=null;const box=$('treeBox');
+box.onpointerdown=e=>{if(!zoom||e.pointerType!=='mouse'||e.button)return;drag={x:e.clientX,y:e.clientY,l:box.scrollLeft,t:box.scrollTop};box.setPointerCapture(e.pointerId);e.preventDefault();box.focus({preventScroll:true})};
+box.onpointermove=e=>{if(drag){box.scrollLeft=drag.l+drag.x-e.clientX;box.scrollTop=drag.t+drag.y-e.clientY}};
+box.onpointerup=box.onpointercancel=()=>drag=null;
+function drawTree(){const d=+$('depth').value,t=grow(TRAIN,d,D,Math.random);$('depthv').textContent=d;treeSize=drawTreeSvg($('learned'),t,99);sizeTree();
+ const q=treeSize.levels;$('treeInfo').textContent=`Longest path: ${q} question${q===1?'':'s'}.`+(q<d?` Every group is pure by then, so the tree stops before the limit of ${d}.`:'');
+ $('trAcc').textContent=pct(acc(x=>pred(t,x),TRAIN));$('teAcc').textContent=pct(acc(x=>pred(t,x),TEST));$('leaves').textContent=leafCount(t);
+ lines($('depthChart'),[{pts:depthCurve.map(v=>[v[0],v[1]]),col:'--muted',dash:true},{pts:depthCurve.map(v=>[v[0],v[2]]),col:'--accent'}],'Depth (dashed: training, solid: test)','Correct',1,16,.6,1,v=>Math.round(v*100)+'%',d)}
+$('depth').oninput=drawTree;document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{$('depth').value=b.dataset.d;drawTree()});
+
+/* 4 forest lab: one forest per value of m */
+let m=2,timer=null;const SEED=77,COL={1:'--bad',2:'--accent',3:'--good',4:'--ink',5:'--extra'};
+let labs={};const lab=()=>labs[m]||(labs[m]=Forest(TRAIN,m,SEED));
+const full={};const forest=()=>full[m]||(full[m]=Forest(TRAIN,m,SEED).add(100));
+let counts=null;
+function drawBoot(){const c=$('boot'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);for(let i=0;i<L;i++){const x=(i%25)*28+1,y=Math.floor(i/25)*28+1,k=counts?counts[i]:1;if(k){g.globalAlpha=counts?Math.min(1,.3+.25*(k-1)):.15;g.fillStyle=css('--accent');g.fillRect(x,y,24,24);g.globalAlpha=1;if(counts&&k>1){g.fillStyle=css('--ink');g.font='bold 16px system-ui';g.textAlign='center';g.fillText(k,x+12,y+18)}}g.strokeStyle=css('--line');g.lineWidth=2;g.strokeRect(x,y,24,24)}
+ const u=counts?counts.filter(k=>k).length:0;$('bootTxt').innerHTML=counts?`${L} draws gave <b>${u}</b> distinct applications. <b>${L-u}</b> were left out.`:'Press “Draw a sample and train a tree”.'}
+function showTree(animate){clearInterval(timer);const f=lab(),N=f.trees.length,s=$('grow');
+ if(!N){s.innerHTML='';s.setAttribute('viewBox','0 0 720 120');s.innerHTML=`<text x="360" y="65" text-anchor="middle" font-size="18" fill="var(--muted)">No tree yet.</text>`;$('growTitle').textContent='The new tree';return}
+ const t=f.trees[N-1];$('growTitle').textContent=`Tree ${N}, trained with m = ${m}`;let lv=animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches?0:99;drawTreeSvg(s,t,3,{tried:true,shown:lv});if(lv<99)timer=setInterval(()=>{lv++;drawTreeSvg(s,t,3,{tried:true,shown:lv>=3?99:lv});if(lv>=3)clearInterval(timer)},750)}
+function drawBag(animate){const f=lab(),N=f.trees.length;[...$('mtry').children].forEach((b,i)=>b.setAttribute('aria-pressed',i+1===m));
+ $('bagN').textContent=N;$('bagAcc').textContent=N?pct(f.acc()):'–';$('bagOne').textContent=N?pct(f.one()):'–';$('bagDis').textContent=N>1?pct(f.disagree()):'–';
+ const h=$('thumbs');h.innerHTML='';for(let i=Math.max(0,N-6);i<N;i++){const fig=document.createElement('figure'),s=document.createElementNS('http://www.w3.org/2000/svg','svg');fig.append(s,'Tree '+(i+1));h.append(fig);drawTreeSvg(s,f.trees[i],3,{mini:true})}if(!N)h.textContent='Trained trees will appear here.';
+ const ms=Object.keys(labs).map(Number).filter(k=>labs[k].trees.length),max=Math.max(20,...ms.map(k=>labs[k].trees.length));
+ const series=ms.map(k=>({pts:labs[k].hist.map((v,i)=>[i+1,1-v.test]),col:COL[k]}));if(N){const one=f.one();series.push({pts:[[1,one],[max,one]],col:COL[m],dash:true})}
+ lines($('bagChart'),series,'Number of trees','Correct on test data',1,max,.6,.95,v=>Math.round(v*100)+'%');
+ $('chartKey').innerHTML=ms.map(k=>`<span style="color:var(${COL[k]});font-weight:700">— forest, m = ${k}</span>`).join('');showTree(animate);drawOob()}
+[1,2,3,4,5].forEach(v=>{const b=document.createElement('button');b.textContent=v;b.setAttribute('aria-label','m = '+v);b.onclick=()=>{m=v;counts=lab().counts.at(-1)||null;drawBoot();drawBag();clearVotes()};$('mtry').append(b)});
+$('trainOne').onclick=()=>{const f=lab();if(f.trees.length>=500)return;counts=f.draw().c;f.add(1);drawBoot();drawBag(true)};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const f=lab(),k=Math.min(+b.dataset.add,500-f.trees.length);if(k<=0)return;f.add(k);counts=f.counts.at(-1);drawBoot();drawBag()});
+$('bagReset').onclick=()=>{labs={};counts=null;drawBoot();drawBag()};
+
+/* out-of-bag, on the trees of the forest lab */
+const squares=(host,states)=>host.innerHTML=states.map((s,i)=>`<i class="${s}" title="Tree ${i+1}"></i>`).join('');
+function drawOob(){const f=lab(),N=f.trees.length,i=+$('who').value-1,p=TRAIN[i];$('whov').textContent=i+1;let r=0,n=0;const st=f.trees.map((t,k)=>{if(f.counts[k][i])return'';const v=pred(t,p.x);r+=v;n++;return v?'r':'d'});
+ const v=$('oobVotes');squares(v,st);v.classList.toggle('many',N>100);const maj=2*r>=n?1:0,word=d=>d?'approved':'refused';
+ const verdict=!N?'No tree yet: train some in the forest lab above.':!n?`No tree can judge this applicant yet: ${N===1?'the only tree':'all '+N+' trees'} trained on them. Add more trees.`:`<b>${n}</b> of ${N} tree${N===1?'':'s'} never saw this applicant: ${r} vote approve, ${n-r} refuse.<br>Out-of-bag decision: <b class="${maj?'g':'b'}">${word(maj)}</b>${2*r===n?' (a tie counts as approve)':''}. ${maj===p.y?'<b>Correct</b>, so this applicant adds 0 to the sum.':'<b>Wrong</b>, so this applicant adds 1 to the sum.'}`;
+ $('whoTxt').innerHTML=`${p.x[0]} years old, ${p.x[1]} k€, ${p.x[2]} years of experience, ${p.x[3]} other loan${p.x[3]===1?'':'s'}, asks for ${p.x[4]} k€. Recorded decision: <b class="${p.y?'g':'b'}">${word(p.y)}</b>.<br>${verdict}`;
+ const h=f.hist.at(-1),trees=`${N} tree${N===1?'':'s'}`;$('oobTitle').textContent=`All applicants: m = ${m}, ${trees}`;
+ $('oobNow').innerHTML=h&&h.judged?`OOB = ${h.wrong} mistakes / ${h.judged} applications = <b>${pct(h.oob)}</b>. Error on new applications: <b>${pct(h.test)}</b>.${h.judged<L?`<br><span class="note">${L-h.judged} applications have no voter yet and are left out of the average.</span>`:''}`:'Train trees in the lab to compute the error.';
+ // one out-of-bag line per m trained in the lab; the current m is drawn last, thicker
+ const c=$('oobChart'),ms=Object.keys(labs).map(Number).filter(k=>labs[k].trees.length),max=Math.max(20,...ms.map(k=>labs[k].trees.length));
+ const order=[...ms.filter(k=>k!==m),...ms.filter(k=>k===m)],series=order.map(k=>({pts:labs[k].hist.map((h,j)=>[j+1,h.oob]),col:COL[k],w:k===m?5:2.5}));
+ if(N)series.unshift({pts:f.hist.map((h,k)=>[k+1,h.test]),col:COL[m],dash:true,w:2.5});
+ lines(c,series,'Number of trees','Error',1,max,.08,.32,v=>Math.round(v*100)+'%');
+ // box on the graph: latest out-of-bag error of every m
+ if(ms.length){const g=c.getContext('2d'),w=300,rh=27,x=c.width-M.r-w-10,y=M.t+10,hh=ms.length*rh+40;g.globalAlpha=.92;g.fillStyle=css('--panel');g.fillRect(x,y,w,hh);g.globalAlpha=1;g.strokeStyle=css('--line');g.lineWidth=2;g.strokeRect(x,y,w,hh);g.fillStyle=css('--ink');g.font='bold 20px system-ui';g.textAlign='center';g.fillText('Out-of-bag error',x+w/2,y+25);
+  ms.forEach((k,j)=>{const t=labs[k],n=t.trees.length;g.fillStyle=css(COL[k]);g.font=`${k===m?'bold ':''}21px system-ui`;g.textAlign='left';g.fillText(`m = ${k}`,x+12,y+54+j*rh);g.textAlign='right';g.fillText(`${pct(t.hist.at(-1).oob)} (${n} tree${n===1?'':'s'})`,x+w-12,y+54+j*rh)})}
+ $('oobKey').innerHTML=ms.map(k=>`<span style="color:var(${COL[k]});font-weight:700">— out-of-bag, m = ${k}</span>`).join('')+(N?`<span style="color:var(${COL[m]});font-weight:700">- - error on 1,500 new applications, m = ${m}</span>`:'')}
+$('who').max=L;$('who').oninput=drawOob;
+
+/* 7 finale */
+function clearVotes(){squares($('votes'),new Array(100).fill(''));$('v7').textContent='Press “Ask the forest”.';$('single').textContent=$('truth').textContent='–'}
+const s7=sliders($('a7'),'q',[32,51,6,1,100],clearVotes);let single;
+$('ask').onclick=()=>{const x=s7.get(),f=forest(),v=f.trees.map(t=>pred(t,x)),r=v.reduce((a,b)=>a+b,0);single=single||grow(TRAIN,40,D,Math.random);squares($('votes'),v.map(k=>k?'r':'d'));
+ $('v7').innerHTML=`<span class="g">${r} approve</span>, <span class="b">${100-r} refuse</span>`;$('single').textContent=pred(single,x)?'Approve':'Refuse';$('truth').textContent=truth(x)?'Approve':'Refuse'};
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{s7.set(b.dataset.q.split(',').map(Number));$('ask').click()});
+
+/* gini example */
+function drawGini(){const k=+$('gk').value,p=k/10;$('gkv').textContent=k+' of 10';$('gdots').innerHTML=Array.from({length:10},(_,i)=>`<i class="${i<k?'r':'d'}"></i>`).join('');$('gtxt').innerHTML=`P(mislabelled) = P(approved) × P(labelled refused) + P(refused) × P(labelled approved)<br>= ${p.toFixed(1)} × ${(1-p).toFixed(1)} + ${(1-p).toFixed(1)} × ${p.toFixed(1)} = <b>${(2*p*(1-p)).toFixed(2)}</b>`}
+$('gk').oninput=drawGini;
+
+/* navigation */
+const secs=[...document.querySelectorAll('section')],links=[...$('nav').children];
+const current=()=>{let c=0;secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<innerHeight*.35)c=i});return c};
+const mark=()=>links.forEach((a,i)=>a.classList.toggle('on',i===current()));addEventListener('scroll',mark,{passive:true});
+const scrollTo_=el=>el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+const go=i=>scrollTo_(secs[i]);
+// the keyboard also stops at the lab and out-of-bag headings inside the forest section
+const stops=[...document.querySelectorAll('section,[data-stop]')];
+const step=d=>{let c=0;stops.forEach((s,i)=>{if(s.getBoundingClientRect().top<innerHeight*.35)c=i});scrollTo_(stops[Math.max(0,Math.min(stops.length-1,c+d))])};
+links.forEach((a,i)=>a.onclick=e=>{e.preventDefault();go(i)});
+addEventListener('keydown',e=>{const range=e.target.type==='range'||e.target.id==='treeBox';if(e.key==='PageDown'||(e.key==='ArrowRight'&&!range)){e.preventDefault();step(1)}if(e.key==='PageUp'||(e.key==='ArrowLeft'&&!range)){e.preventDefault();step(-1)}});
+
+function all(){s1.upd();drawData();drawGini();drawSplit();drawTree();drawBoot();drawBag()}
+s7.upd();setFeat(1);all();mark();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all);
+new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+window.__rf={TRAIN,TEST,Forest,make,grow,pred,acc,bestSplit,truth};
+})();
+</script></body></html>
